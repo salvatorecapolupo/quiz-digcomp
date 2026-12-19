@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quiz a risposta chiusa</title>
+<style>
+:root{--bg:#eef1f5;--pn:#fff;--ink:#14213d;--mute:#5b6577;--line:#cfd6e2;--acc:#1d4ed8;--on:#fff;--ok:#17703f;--okb:#e3f4ea;--ko:#b3261e;--kob:#fbe7e5;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#10151f;--pn:#1a2230;--ink:#e8ecf4;--mute:#9aa6bb;--line:#33405a;--acc:#7aa2ff;--on:#10151f;--ok:#6fd89a;--okb:#14301f;--ko:#ff8f86;--kob:#3a1b19}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;background:var(--pn);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2}
+h1{font-size:1.1rem;margin:0}
+#timer{font:600 1.2rem ui-monospace,monospace;font-variant-numeric:tabular-nums}
+#timer.low{color:var(--ko)}
+main{max-width:980px;margin:0 auto;padding:16px}
+.card{background:var(--pn);border:1px solid var(--line);border-radius:10px;padding:18px}
+button,input{font:inherit;color:inherit}
+.btn{padding:9px 16px;border:1.5px solid var(--line);border-radius:8px;background:var(--pn);cursor:pointer}
+.btn.p{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.btn:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.f{display:grid;gap:14px;max-width:520px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+input[type=number]{width:90px;padding:7px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg)}
+fieldset{border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.chk{display:block;padding:2px 0}
+.ex{color:var(--mute);margin:8px 0 0;font-size:.92rem}
+#run{display:grid;grid-template-columns:1fr 230px;gap:16px;align-items:start}
+.meta{color:var(--mute);font-size:.9rem;display:flex;justify-content:space-between;gap:12px}
+#qt{font:1.25rem/1.45 Charter,"Iowan Old Style",Georgia,serif;margin:10px 0 16px}
+#opts{display:grid;gap:10px}
+.opt{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;padding:11px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--pn);cursor:pointer}
+.opt b{flex:none;width:28px;height:28px;border-radius:50%;border:1.5px solid var(--mute);display:grid;place-items:center;font-size:.85rem}
+.opt.sel{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 9%,var(--pn))}
+.opt.sel b{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:18px}
+#nav{display:grid;grid-template-columns:repeat(auto-fill,minmax(36px,1fr));gap:6px;margin:10px 0}
+.cell{height:36px;border:1.5px solid var(--line);border-radius:6px;background:var(--pn);cursor:pointer;font-size:.85rem}
+.cell.done{background:var(--acc);color:var(--on);border-color:var(--acc)}
+.cell.flg{box-shadow:inset 0 -5px 0 #e0a100}
+.cell.cur{outline:3px solid var(--ink);outline-offset:1px}
+#score{font-size:2.4rem;font-weight:700}
+.stats{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0}
+.stat{flex:1 1 110px;padding:10px;border:1px solid var(--line);border-radius:8px}
+.stat b{display:block;font-size:1.5rem}
+.rv{margin:12px 0;padding:14px;border-left:5px solid var(--line);background:var(--pn);border-radius:6px}
+.rv.ok{border-color:var(--ok)}.rv.ko{border-color:var(--ko)}.rv.nul{border-color:var(--mute)}
+.rv .q{font-weight:600;margin:0 0 6px}
+.ro{margin:2px 0;padding:3px 8px;border-radius:5px}
+.good{background:var(--okb);color:var(--ok)}.bad{background:var(--kob);color:var(--ko)}
+.only .rv.ok{display:none}
+@media(max-width:720px){#run{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>Quiz a risposta chiusa</h1><div id="timer" hidden></div></header>
+<main>
+<section id="setup" class="card" hidden>
+ <div class="f">
+  <p id="info"></p>
+  <div id="fb" hidden><p id="msg"></p><input id="files" type="file" accept=".json" multiple></div>
+  <label class="row">Numero di domande <input id="n" type="number" min="1" value="30"></label>
+  <label class="row">Tempo in minuti (0 = senza limite) <input id="m" type="number" min="0" value="36"></label>
+  <label class="row">Mescola le risposte <input id="sh" type="checkbox"></label>
+  <fieldset><legend>Aree</legend><div id="areas"></div></fieldset>
+  <p id="rule" class="ex"></p>
+  <button id="go" class="btn p" type="button">Inizia il quiz</button>
+ </div>
+</section>
+
+<section id="run" hidden>
+ <div class="card">
+  <div class="meta"><span id="pos"></span><span id="area"></span></div>
+  <p id="qt"></p>
+  <div id="opts" role="radiogroup" aria-labelledby="qt"></div>
+  <div class="bar">
+   <button id="prev" class="btn" type="button">Indietro</button>
+   <button id="next" class="btn" type="button">Avanti</button>
+   <button id="flag" class="btn" type="button"></button>
+  </div>
+ </div>
+ <aside class="card">
+  <div id="cnt"></div>
+  <div id="nav"></div>
+  <button id="fin" class="btn p" type="button">Consegna</button>
+  <p class="ex">Tasti: A-D o 1-4 per rispondere, frecce per spostarti. Tocca di nuovo la risposta per toglierla.</p>
+ </aside>
+</section>
+
+<section id="res" hidden>
+ <div class="card">
+  <div id="score"></div><div id="of" class="ex"></div>
+  <div id="stats" class="stats"></div>
+  <div id="byarea"></div>
+  <div class="bar">
+   <button id="again" class="btn p" type="button">Nuovo quiz</button>
+   <label><input id="onlyerr" type="checkbox"> Mostra solo errate e omesse</label>
+  </div>
+ </div>
+ <div id="rv"></div>
+</section>
+</main>
+
+<script>
+// Domande: cartella "domande/" con index.json = elenco dei file .json da caricare.
+// Ogni file è un array di {id, area, testo, opzioni[], corretta (indice da 0), spiegazione, fonte}.
+const CFG={cartella:'domande/',manifest:'index.json',ok:1,ko:-0.25,min:1.2};
+const $=s=>document.querySelector(s),L='ABCDEFGH',IT=(x,d=2)=>x.toLocaleString('it-IT',{maximumFractionDigits:d});
+let pool=[],skip=0,quiz=[],ans=[],flg=[],cur=0,end=0,timer=null;
+
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const valid=q=>q&&q.id&&q.testo&&Array.isArray(q.opzioni)&&q.opzioni.length>=2&&Number.isInteger(q.corretta)&&q.corretta>=0&&q.corretta<q.opzioni.length;
+const show=id=>['setup','run','res'].forEach(s=>$('#'+s).hidden=s!==id);
+const area=q=>q.area||'Generale';
+
+function add(arr){
+  const seen=new Set(pool.map(q=>q.id));
+  for(const q of arr){if(!valid(q)||seen.has(q.id)){skip++;continue}seen.add(q.id);pool.push(q)}
+  setup();
+}
+async function load(){
+  try{
+    const idx=await fetch(CFG.cartella+CFG.manifest).then(r=>r.json());
+    const parts=await Promise.all(idx.map(f=>fetch(CFG.cartella+f).then(r=>r.json()).catch(()=>{skip++;return[]})));
+    add(parts.flat());
+  }catch(e){
+    $('#fb').hidden=false;
+    $('#msg').textContent='Non riesco a leggere '+CFG.cartella+CFG.manifest+'. Aprendo il file in locale carica i JSON a mano, oppure avvia un server (python -m http.server).';
+    setup();
+  }
+}
+$('#files').onchange=async e=>add((await Promise.all([...e.target.files].map(f=>f.text().then(JSON.parse).catch(()=>{skip++;return[]})))).flat());
+
+const avail=()=>{const on=new Set([...document.querySelectorAll('#areas input:checked')].map(i=>i.value));return pool.filter(q=>on.has(area(q)))};
+const syncM=()=>$('#m').value=Math.ceil($('#n').value*CFG.min);
+function upd(){const n=avail().length,N=$('#n');N.max=n;N.value=Math.min(+N.value||30,n);syncM();$('#go').disabled=!n}
+function setup(){
+  show('setup');
+  const prev=new Set([...document.querySelectorAll('#areas input:checked')].map(i=>i.value)),first=!document.querySelector('#areas input');
+  $('#areas').replaceChildren(...[...new Set(pool.map(area))].map(a=>{
+    const l=el('label','chk'),i=el('input');i.type='checkbox';i.value=a;i.checked=first||prev.has(a);i.onchange=upd;
+    l.append(i,' '+a+' ('+pool.filter(q=>area(q)==a).length+')');return l}));
+  $('#info').textContent=pool.length+' domande caricate'+(skip?', '+skip+' scartate (duplicate o non valide)':'');
+  $('#rule').textContent='Corretta +'+IT(CFG.ok)+', errata '+IT(CFG.ko)+', omessa 0.';
+  upd();
+}
+$('#n').oninput=syncM;
+
+function start(){
+  const sh=$('#sh').checked,n=Math.max(1,Math.min(+$('#n').value||1,avail().length));
+  quiz=shuffle(avail()).slice(0,n).map(q=>{
+    if(!sh)return q;
+    const p=shuffle(q.opzioni.map((_,i)=>i));
+    return{...q,opzioni:p.map(i=>q.opzioni[i]),corretta:p.indexOf(q.corretta)}});
+  ans=Array(n).fill(null);flg=Array(n).fill(false);cur=0;
+  const m=+$('#m').value||0;end=Date.now()+m*60000;
+  clearInterval(timer);$('#timer').hidden=!m;
+  if(m){tick();timer=setInterval(tick,1000)}
+  show('run');draw();
+}
+function tick(){
+  const s=Math.max(0,Math.round((end-Date.now())/1000)),t=$('#timer');
+  t.textContent=String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+  t.classList.toggle('low',s<60);
+  if(!s){clearInterval(timer);finish(true)}
+}
+
+function draw(){
+  const q=quiz[cur];
+  $('#pos').textContent='Domanda '+(cur+1)+' di '+quiz.length;
+  $('#area').textContent=area(q);
+  $('#qt').textContent=q.testo;
+  $('#opts').replaceChildren(...q.opzioni.map((o,i)=>{
+    const b=el('button','opt'),s=ans[cur]===i;b.type='button';b.setAttribute('role','radio');b.setAttribute('aria-checked',s);
+    b.classList.toggle('sel',s);b.append(el('b',null,L[i]),el('span',null,o));b.onclick=()=>pick(i);return b}));
+  $('#flag').textContent=flg[cur]?'Togli il segno':'Segna per dopo';
+  $('#prev').disabled=!cur;$('#next').disabled=cur==quiz.length-1;
+  $('#nav').replaceChildren(...quiz.map((_,i)=>{
+    const b=el('button','cell',i+1);b.type='button';
+    b.classList.toggle('cur',i==cur);b.classList.toggle('done',ans[i]!==null);b.classList.toggle('flg',flg[i]);
+    b.setAttribute('aria-label','Domanda '+(i+1)+(ans[i]!==null?', risposta data':'')+(flg[i]?', segnata':''));
+    b.onclick=()=>{cur=i;draw()};return b}));
+  $('#cnt').textContent=ans.filter(a=>a!==null).length+' di '+quiz.length+' risposte date';
+}
+const pick=i=>{ans[cur]=ans[cur]===i?null:i;draw()};
+const go=d=>{const c=cur+d;if(c>=0&&c<quiz.length){cur=c;draw()}};
+
+function finish(auto){
+  const blank=ans.filter(a=>a===null).length;
+  if(!auto&&blank&&!confirm('Hai '+blank+' domande senza risposta. Consegnare?'))return;
+  clearInterval(timer);$('#timer').hidden=true;
+  let c=0,w=0;const by={};
+  quiz.forEach((q,i)=>{const a=ans[i],k=area(q);by[k]??={c:0,t:0};by[k].t++;
+    if(a===q.corretta){c++;by[k].c++}else if(a!==null)w++});
+  const stat=(l,v)=>{const d=el('div','stat');d.append(el('b',null,v),el('span',null,l));return d};
+  $('#score').textContent=IT(c*CFG.ok+w*CFG.ko);
+  $('#of').textContent='punti su '+IT(quiz.length*CFG.ok);
+  $('#stats').replaceChildren(stat('corrette',c),stat('errate',w),stat('omesse',quiz.length-c-w),stat('accuratezza',IT(100*c/quiz.length,0)+'%'));
+  $('#byarea').replaceChildren(...(Object.keys(by).length>1?Object.entries(by).map(([k,v])=>el('p','ex',k+': '+v.c+' corrette su '+v.t)):[]));
+  $('#rv').replaceChildren(...quiz.map((q,i)=>{
+    const a=ans[i],d=el('article','rv '+(a===q.corretta?'ok':a===null?'nul':'ko'));
+    d.append(el('p','q',(i+1)+'. '+q.testo));
+    q.opzioni.forEach((o,j)=>d.append(el('p','ro'+(j==q.corretta?' good':j==a?' bad':''),L[j]+') '+o+(j==a?' (tua risposta)':'')+(j==q.corretta?' (corretta)':''))));
+    if(a===null)d.append(el('p','ex','Non hai risposto.'));
+    if(q.spiegazione)d.append(el('p','ex',q.spiegazione+(q.fonte?' ['+q.fonte+']':'')));
+    return d}));
+  show('res');scrollTo(0,0);
+}
+
+$('#go').onclick=start;
+$('#prev').onclick=()=>go(-1);$('#next').onclick=()=>go(1);
+$('#flag').onclick=()=>{flg[cur]=!flg[cur];draw()};
+$('#fin').onclick=()=>finish(false);
+$('#again').onclick=setup;
+$('#onlyerr').onchange=e=>$('#rv').classList.toggle('only',e.target.checked);
+addEventListener('keydown',e=>{
+  if($('#run').hidden||e.target.matches('input')||e.ctrlKey||e.metaKey||e.altKey)return;
+  const k=e.key.toLowerCase();let i='abcdefgh'.indexOf(k);if(i<0)i='12345678'.indexOf(k);
+  if(i>=0&&i<quiz[cur].opzioni.length)pick(i);
+  else if(k=='arrowright')go(1);else if(k=='arrowleft')go(-1);
+});
+load();
+</script>
+</body>
+</html>
